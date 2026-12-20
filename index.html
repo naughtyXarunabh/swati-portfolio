@@ -260,6 +260,22 @@ h1{font-family:'Fraunces',serif;font-weight:300;line-height:.9;letter-spacing:-.
 .w-foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--rule-l);
  display:flex;justify-content:space-between;align-items:center;gap:14px}
 .w-open{font-size:.88rem;font-weight:500;border-bottom:1px solid var(--gold);padding-bottom:2px}
+.w-actions{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.w-dl{font:inherit;font-size:.88rem;font-weight:500;background:none;border:none;cursor:pointer;
+ color:var(--ink);border-bottom:1px solid var(--gold);padding:0 0 2px}
+.w-file{font-size:.8rem;color:var(--mut-l);overflow-wrap:anywhere}
+.w-file b{color:var(--ink);font-weight:500}
+.xl-wrap{border:1px solid var(--rule-l);border-radius:14px;overflow:hidden;background:rgba(255,255,255,.5)}
+.xl-head{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;
+ border-bottom:1px solid var(--rule-l);font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;color:var(--mut-l)}
+.xl-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.xl-table{border-collapse:collapse;width:100%;font-size:.78rem;
+ font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.xl-table td{padding:6px 10px;border-bottom:1px solid rgba(18,36,26,.07);white-space:nowrap;
+ max-width:180px;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.xl-table tr:first-child td{font-weight:600;background:rgba(212,175,55,.1)}
+.xl-table tr:last-child td{border-bottom:none}
+.f-file-note{font-size:.8rem;color:var(--mut-l);margin-top:6px}
 .w-del{font:inherit;font-size:.8rem;background:none;border:none;cursor:pointer;color:var(--mut-l);padding:6px 2px}
 .w-del:hover{color:#9c3a2b}
 .work-empty{border:1px dashed rgba(18,36,26,.32);border-radius:22px;text-align:center;
@@ -531,7 +547,8 @@ footer a{border-bottom:1px solid var(--gold);padding-bottom:2px;color:var(--ink)
    <button class="btn-add" type="button" id="work-add">+ Add your work</button>
   </div>
  </div>
- <p class="work-note">Entries are saved on this device. Export a backup to keep them safe,
+ <p class="work-note">Entries and Excel files are saved on this device — download any file
+  back from its card. Export a backup of the entries to keep them safe,
   or share it to get them published here for everyone.</p>
  <div class="work-grid" id="work-grid"></div>
  <div class="work-empty" id="work-empty">
@@ -567,6 +584,11 @@ footer a{border-bottom:1px solid var(--gold);padding-bottom:2px;color:var(--ink)
   <div class="f-row"><label for="f-summary">Summary</label>
    <textarea id="f-summary" name="summary" maxlength="900"
     placeholder="What you did, what you assumed, what you concluded…"></textarea></div>
+  <div class="f-row"><label for="f-file">Excel file (.xlsx / .xls / .csv)</label>
+   <input id="f-file" name="file" type="file"
+    accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv">
+   <p class="f-file-note">Optional. Your exact file is stored on this device and can be
+    downloaded back from the card anytime. Max 10 MB.</p></div>
   <p class="f-err" id="f-err" role="alert"></p>
   <div class="f-btns">
    <button class="btn-ghost" type="button" id="work-cancel">Cancel</button>
@@ -852,6 +874,62 @@ function save(){
  try{localStorage.setItem(KEY,JSON.stringify(items));return true;}
  catch(e){alert('Could not save on this device — storage may be full or blocked. Export a backup to keep your work safe.');return false;}
 }
+/* --- Excel files: originals live in IndexedDB, metadata in localStorage --- */
+var MAX_FILE=10*1024*1024;
+function idb(){
+ return new Promise(function(res,rej){
+  if(!window.indexedDB){rej(new Error('no-idb'));return;}
+  var rq=indexedDB.open('swati-work-files',1);
+  rq.onupgradeneeded=function(){rq.result.createObjectStore('files');};
+  rq.onsuccess=function(){res(rq.result);};
+  rq.onerror=function(){rej(rq.error);};
+ });
+}
+function idbOp(mode,fn){
+ return idb().then(function(db){
+  return new Promise(function(res,rej){
+   var tx=db.transaction('files',mode),rq=fn(tx.objectStore('files'));
+   rq.onsuccess=function(){res(rq.result);};
+   rq.onerror=function(){rej(rq.error);};
+   tx.oncomplete=function(){db.close();};
+  });
+ });
+}
+function idbPut(id,file){return idbOp('readwrite',function(s){return s.put(file,id);});}
+function idbGet(id){return idbOp('readonly',function(s){return s.get(id);});}
+function idbDel(id){return idbOp('readwrite',function(s){return s.delete(id);}).catch(function(){});}
+var xlsxLoading=null;
+function loadXLSX(){
+ if(window.XLSX)return Promise.resolve(window.XLSX);
+ if(xlsxLoading)return xlsxLoading;
+ xlsxLoading=new Promise(function(res,rej){
+  var s=document.createElement('script');
+  s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+  s.onload=function(){window.XLSX?res(window.XLSX):rej(new Error('xlsx'));};
+  s.onerror=function(){xlsxLoading=null;rej(new Error('xlsx-cdn'));};
+  document.head.appendChild(s);
+ });
+ return xlsxLoading;
+}
+function parsePreview(file){
+ return loadXLSX().then(function(XLSX){
+  return file.arrayBuffer().then(function(buf){
+   var wb=XLSX.read(new Uint8Array(buf),{type:'array'});
+   var name=wb.SheetNames[0];
+   var rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:'',raw:false});
+   var preview=rows.slice(0,8).map(function(r){
+    return (Array.isArray(r)?r:[]).slice(0,6).map(function(c){
+     return String(c==null?'':c).slice(0,40);
+    });
+   }).filter(function(r){return r.some(function(c){return c.trim()!=='';});});
+   return {sheetName:String(name||'Sheet1').slice(0,60),preview:preview};
+  });
+ });
+}
+function fmtSize(n){
+ if(!n)return '';
+ return n<1024*1024?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(1)+' MB';
+}
 function fmtDate(d){
  if(!d)return '';
  var dt=new Date(d+'T00:00:00');
@@ -874,21 +952,58 @@ function render(){
   var meta=[it.company,fmtDate(it.date)].filter(Boolean).join('  ·  ');
   if(meta)card.appendChild(el('div','w-meta',meta));
   if(it.summary)card.appendChild(el('p','w-sum',it.summary));
+  if(it.fileName){
+   var fl=el('div','w-file');
+   fl.appendChild(el('b',null,it.fileName));
+   fl.appendChild(document.createTextNode(it.fileSize?'  ·  '+fmtSize(it.fileSize):''));
+   card.appendChild(fl);
+  }
+  if(Array.isArray(it.preview)&&it.preview.length){
+   var wrap=el('div','xl-wrap'),head=el('div','xl-head');
+   head.appendChild(el('span',null,it.sheetName||'Sheet1'));
+   head.appendChild(el('span',null,'Preview'));
+   wrap.appendChild(head);
+   var sc=el('div','xl-scroll'),tbl=el('table','xl-table');
+   it.preview.slice(0,8).forEach(function(row){
+    var tr=document.createElement('tr');
+    (Array.isArray(row)?row:[]).slice(0,6).forEach(function(c){
+     tr.appendChild(el('td',null,String(c==null?'':c)));
+    });
+    tbl.appendChild(tr);
+   });
+   sc.appendChild(tbl);wrap.appendChild(sc);card.appendChild(wrap);
+  }
   var foot=el('div','w-foot');
+  var acts=el('div','w-actions');
+  if(it.hasFile){
+   var dl=el('button','w-dl','Download Excel');
+   dl.type='button';
+   dl.addEventListener('click',function(){
+    idbGet(it.id).then(function(blob){
+     if(!blob){alert('That Excel file is not on this device anymore. If you exported a backup, the entries are safe, but files stay on the device they were added from.');return;}
+     var a=document.createElement('a');
+     a.href=URL.createObjectURL(blob);
+     a.download=it.fileName||'work.xlsx';
+     document.body.appendChild(a);a.click();a.remove();
+     setTimeout(function(){URL.revokeObjectURL(a.href);},3000);
+    }).catch(function(){alert('Could not read that file from this device.');});
+   });
+   acts.appendChild(dl);
+  }
   if(it.link&&/^https?:\/\//i.test(it.link)){
    var a=el('a','w-open','Open work ↗');
    a.href=it.link;a.target='_blank';a.rel='noopener noreferrer';
-   foot.appendChild(a);
-  }else{
-   foot.appendChild(el('span','w-meta','Stored on this device'));
+   acts.appendChild(a);
   }
+  if(!acts.childNodes.length)acts.appendChild(el('span','w-meta','Stored on this device'));
+  foot.appendChild(acts);
   var del=el('button','w-del','Delete');
   del.type='button';
   del.setAttribute('aria-label','Delete '+it.title);
   del.addEventListener('click',function(){
    if(!confirm('Delete "'+it.title+'" from your work?'))return;
    items=items.filter(function(x){return x.id!==it.id;});
-   if(save())render();
+   if(save()){idbDel(it.id);render();}
   });
   foot.appendChild(del);
   card.appendChild(foot);
@@ -936,13 +1051,23 @@ document.addEventListener('keydown',function(e){
 form.addEventListener('submit',function(e){
  e.preventDefault();
  var title=document.getElementById('f-title').value.trim(),
-     link=document.getElementById('f-link').value.trim();
+     link=document.getElementById('f-link').value.trim(),
+     fileInput=document.getElementById('f-file'),
+     file=fileInput.files&&fileInput.files[0]?fileInput.files[0]:null;
  if(!title){err.textContent='Give your work a title first.';return;}
  if(link&&!/^https?:\/\/\S+$/i.test(link)){
   err.textContent='That link does not look right — it should start with https://';
   return;
  }
- items.unshift({
+ if(file&&!/\.(xlsx|xls|csv)$/i.test(file.name)){
+  err.textContent='That file is not Excel — please choose a .xlsx, .xls or .csv file.';
+  return;
+ }
+ if(file&&file.size>MAX_FILE){
+  err.textContent='That file is '+fmtSize(file.size)+' — the limit here is 10 MB. Try a smaller copy.';
+  return;
+ }
+ var entry={
   id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),
   title:title,
   category:document.getElementById('f-cat').value,
@@ -950,15 +1075,36 @@ form.addEventListener('submit',function(e){
   date:document.getElementById('f-date').value,
   summary:document.getElementById('f-summary').value.trim(),
   link:link
+ };
+ var submitBtn=form.querySelector('[type="submit"]');
+ submitBtn.disabled=true;
+ err.textContent=file?'Reading your Excel file…':'';
+ var previewP=file?parsePreview(file).catch(function(){return null;}):Promise.resolve(null);
+ previewP.then(function(pv){
+  var notes=[];
+  if(file){
+   entry.fileName=file.name.slice(0,140);
+   entry.fileSize=file.size;
+   if(pv&&pv.preview.length){entry.sheetName=pv.sheetName;entry.preview=pv.preview;}
+   else notes.push('saved without a preview (the sheet could not be read here)');
+  }
+  var storeP=file?idbPut(entry.id,file).then(function(){entry.hasFile=true;})
+   .catch(function(){notes.push('the file itself could not be stored on this device (storage may be full)');})
+   :Promise.resolve();
+  return storeP.then(function(){return notes;});
+ }).then(function(notes){
+  items.unshift(entry);
+  if(!save()){items.shift();idbDel(entry.id);submitBtn.disabled=false;return;}
+  form.reset();
+  submitBtn.disabled=false;
+  filter='All';
+  document.querySelectorAll('[data-filter]').forEach(function(c){
+   c.classList.toggle('active',c.getAttribute('data-filter')==='All');
+  });
+  closeModal();
+  render();
+  if(notes.length)alert('Saved — but '+notes.join(', and ')+'.');
  });
- if(!save()){items.shift();return;}
- form.reset();
- filter='All';
- document.querySelectorAll('[data-filter]').forEach(function(c){
-  c.classList.toggle('active',c.getAttribute('data-filter')==='All');
- });
- closeModal();
- render();
 });
 document.getElementById('work-export').addEventListener('click',function(){
  if(!items.length){alert('Nothing to export yet — add your first piece of work.');return;}
@@ -985,7 +1131,15 @@ importInput.addEventListener('change',function(){
      title:String(it.title).slice(0,140),category:it.category,
      company:String(it.company||'').slice(0,80),date:String(it.date||''),
      summary:String(it.summary||'').slice(0,900),
-     link:/^https?:\/\/\S+$/i.test(it.link||'')?String(it.link):''};
+     link:/^https?:\/\/\S+$/i.test(it.link||'')?String(it.link):'',
+     fileName:String(it.fileName||'').slice(0,140),
+     fileSize:Number(it.fileSize)||0,
+     sheetName:String(it.sheetName||'').slice(0,60),
+     hasFile:!!it.hasFile,
+     preview:Array.isArray(it.preview)?it.preview.slice(0,8).map(function(r){
+      return (Array.isArray(r)?r:[]).slice(0,6).map(function(c){
+       return String(c==null?'':c).slice(0,40);});
+     }):[]};
    });
    if(!clean.length){alert('That file has no valid work entries.');return;}
    if(items.length&&!confirm('Replace your '+items.length+' saved entr'+(items.length===1?'y':'ies')+' with '+clean.length+' from this backup?'))return;
