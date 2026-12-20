@@ -55,8 +55,18 @@ body::after{content:'';position:fixed;inset:0;z-index:80;pointer-events:none;opa
 .cursor-ring.grow{width:60px;height:60px;border-color:var(--gold2)}
 @media(pointer:fine){.cursor-dot,.cursor-ring{display:block}}
 
+/* top scrolling banner */
+.top-banner{position:fixed;top:0;left:0;right:0;height:38px;z-index:90;background:#c8102e;color:#fff;
+ overflow:hidden;display:flex;align-items:center}
+.top-banner-track{display:inline-flex;white-space:nowrap;will-change:transform;
+ animation:top-scroll 14s linear infinite;font-family:'Archivo',sans-serif;font-weight:800;
+ font-size:.95rem;letter-spacing:.22em;text-transform:uppercase}
+.top-banner-track span{padding:0 28px}
+@keyframes top-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.top-banner-track{animation:none}}
+
 /* nav */
-nav{position:fixed;inset:0 0 auto 0;z-index:70;background:rgba(11,29,19,.94);border-bottom:1px solid var(--rule-d)}
+nav{position:fixed;inset:38px 0 auto 0;z-index:70;background:rgba(11,29,19,.94);border-bottom:1px solid var(--rule-d)}
 nav .wrap{display:flex;justify-content:space-between;align-items:baseline;padding-top:16px;padding-bottom:14px}
 .wordmark{font-family:'Fraunces',serif;font-size:1.4rem;font-weight:600}
 .wordmark em{color:var(--gold2)}
@@ -71,7 +81,7 @@ nav .wrap{display:flex;justify-content:space-between;align-items:baseline;paddin
 
 /* hero */
 .hero{position:relative;min-height:100svh;display:flex;flex-direction:column;justify-content:flex-end;
- padding-top:120px;overflow:hidden}
+ padding-top:158px;overflow:hidden}
 .aurora{position:absolute;inset:-30%;pointer-events:none;will-change:transform;
  background:
   radial-gradient(38% 30% at 80% 18%,rgba(195,154,59,.20),transparent 70%),
@@ -331,7 +341,7 @@ footer a{border-bottom:1px solid var(--gold);padding-bottom:2px;color:var(--ink)
 
 @media(max-width:860px){
  .links,.nav-meta{display:none}
- .hero{padding-top:104px}
+ .hero{padding-top:142px}
  .hero-ring{right:-38vw;top:12vh;width:92vw;height:92vw}
  .hero-grid p{grid-column:1/13}
  .hero-cta{grid-column:1/13;justify-self:start;flex-direction:row;align-items:center;gap:26px}
@@ -364,6 +374,8 @@ footer a{border-bottom:1px solid var(--gold);padding-bottom:2px;color:var(--ink)
 <div id="progress" aria-hidden="true"></div>
 <div class="cursor-dot" aria-hidden="true"></div>
 <div class="cursor-ring" aria-hidden="true"></div>
+
+<div class="top-banner" aria-label="MAI TOH AMAR HUN"><div class="top-banner-track" aria-hidden="true"><span>MAI TOH AMAR HUN</span><span>MAI TOH AMAR HUN</span><span>MAI TOH AMAR HUN</span><span>MAI TOH AMAR HUN</span><span>MAI TOH AMAR HUN</span><span>MAI TOH AMAR HUN</span><span>MAI TOH AMAR HUN</span><span>MAI TOH AMAR HUN</span><span>MAI TOH AMAR HUN</span><span>MAI TOH AMAR HUN</span><span>MAI TOH AMAR HUN</span><span>MAI TOH AMAR HUN</span></div></div>
 
 <nav><div class="wrap">
  <a class="wordmark hoverable" href="#top">Swati<em>.</em></a>
