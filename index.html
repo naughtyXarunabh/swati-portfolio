@@ -241,9 +241,10 @@ footer{margin-top:clamp(80px,12vh,140px);border-top:1px solid var(--rule-l)}
 footer .wrap{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;
  padding-top:22px;padding-bottom:30px;font-size:.8rem;color:var(--mut-l)}
 footer a{border-bottom:1px solid var(--gold);padding-bottom:2px;color:var(--ink)}
-.giant{font-family:'Fraunces',serif;font-weight:600;line-height:.78;letter-spacing:-.025em;
+.giant{font-family:'Fraunces',serif;font-weight:600;line-height:1;letter-spacing:-.025em;
  font-size:clamp(6.5rem,25vw,24rem);text-align:center;color:transparent;
- -webkit-text-stroke:1px rgba(18,36,26,.3);transform:translateY(.26em);
+ -webkit-text-stroke:1px rgba(18,36,26,.3);transform:translateY(0);
+ padding-bottom:.12em;
  user-select:none;pointer-events:none;white-space:nowrap;will-change:transform}
 
 @media(max-width:860px){
@@ -623,7 +624,7 @@ if(hasST){
   gsap.to('.hero-ring',{yPercent:22,rotate:14,ease:'none',
    scrollTrigger:{trigger:'.hero',start:'top top',end:'bottom top',scrub:true}});
   /* giant footer wordmark rises */
-  gsap.fromTo('#giant',{yPercent:38},{yPercent:8,ease:'none',
+  gsap.fromTo('#giant',{yPercent:18},{yPercent:0,ease:'none',
    scrollTrigger:{trigger:'.contact',start:'top bottom',end:'bottom bottom',scrub:.5}});
   /* expertise: pinned horizontal desktop, native snap Android */
   var track=document.getElementById('exp-track'),
